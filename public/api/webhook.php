@@ -5,7 +5,8 @@
  * Этот URL надо прописать в личном кабинете ЮKassa:
  *   Настройки → Уведомления → HTTP-уведомления
  *   https://client.gektar.expert/api/webhook.php
- *   события: payment.succeeded, payment.canceled
+ *   события: payment.succeeded, payment.canceled, refund.succeeded
+ *   (payment.waiting_for_capture безвреден: платежи создаются с capture=true)
  *
  * Защита двойная: проверяем IP отправителя и перезапрашиваем платёж
  * через API — телу запроса на слово не верим.
@@ -80,13 +81,56 @@ if ($config['verify_webhook_ip']) {
 // --- Разбор уведомления --------------------------------------------------
 
 $event     = gk_body();
-$paymentId = $event['object']['id'] ?? '';
+$eventName = (string) ($event['event'] ?? '');
+$objectId  = (string) ($event['object']['id'] ?? '');
 
-if ($paymentId === '') {
+if ($objectId === '') {
     gk_log('webhook_no_id', ['event' => $event]);
     http_response_code(400);
     exit;
 }
+
+// В кабинете включено несколько событий, и объект в них РАЗНЫЙ: у refund.*
+// это возврат, а не платёж. Запрашивать его по адресу /payments нельзя —
+// придёт 404, мы ответим 500, и ЮKassa начнёт слать уведомление по кругу.
+if (str_starts_with($eventName, 'refund.')) {
+    [$refundCode, $refund] = gk_yookassa('GET', '/refunds/' . rawurlencode($objectId));
+
+    if ($refundCode < 300 && !empty($refund['status'])) {
+        $refundAmount = (int) round((float) ($refund['amount']['value'] ?? 0));
+        gk_log('webhook_refund', [
+            'id'     => $objectId,
+            'status' => $refund['status'],
+            'amount' => $refundAmount,
+        ]);
+
+        if ($refund['status'] === 'succeeded') {
+            gk_notify_telegram(implode("\n", [
+                '↩️ <b>Возврат проведён</b>',
+                '',
+                '💰 <b>Сумма:</b> ' . gk_esc(gk_money($refundAmount)),
+                '🧾 <b>Платёж:</b> <code>' . gk_esc((string) ($refund['payment_id'] ?? '—')) . '</code>',
+                '⏰ ' . date('d.m.Y H:i'),
+            ]));
+        }
+    } else {
+        gk_log('webhook_refund_fetch_failed', ['id' => $objectId, 'http' => $refundCode]);
+    }
+
+    http_response_code(200);
+    echo 'ok';
+    exit;
+}
+
+// Прочие события подтверждаем молча: повторять их незачем
+if ($eventName !== '' && !str_starts_with($eventName, 'payment.')) {
+    gk_log('webhook_ignored', ['event' => $eventName, 'id' => $objectId]);
+    http_response_code(200);
+    echo 'ok';
+    exit;
+}
+
+$paymentId = $objectId;
 
 // Перезапрашиваем платёж у ЮKassa — источник правды это API, а не тело запроса
 [$code, $payment] = gk_yookassa('GET', '/payments/' . rawurlencode($paymentId));

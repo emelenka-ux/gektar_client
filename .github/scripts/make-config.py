@@ -30,8 +30,6 @@ def env(name: str, default: str = "") -> str:
     return (os.environ.get(name) or default).strip()
 
 
-# ShopID секретом не является — это публичный идентификатор магазина.
-# Значение по умолчанию: магазин client.gektar.expert (ИП Рафиков И.Р.).
 # Google-таблица с участками, открытая по ссылке. Экспорт первого листа в CSV.
 # Не секрет: лист доступен на чтение всем, у кого есть ссылка.
 SHEET_CSV_URL = (
@@ -39,7 +37,11 @@ SHEET_CSV_URL = (
     "1i4kgKY5PxjZxSn_tLl7MkIHJdT_9xkOU9eYqIGVCLpk/export?format=csv&gid=0"
 )
 
-shop_id = env("YOOKASSA_SHOP_ID", "1454166")
+# ShopID секретом не является — это публичный идентификатор магазина.
+# 1455159 — магазин, подключённый 2026-09-08; прежний 1454166 остался в статусе
+# «Подключается». Секретный ключ выпускается под конкретный магазин, поэтому
+# ShopID и ключ обязаны быть от одного и того же.
+shop_id = env("YOOKASSA_SHOP_ID", "1455159")
 secret_key = env("YOOKASSA_SECRET_KEY")
 
 if not shop_id or not secret_key:
