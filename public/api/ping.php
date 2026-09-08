@@ -20,6 +20,32 @@ if (is_file($configPath)) {
 // будет видно по 500 вместо этого ответа.
 require __DIR__ . '/_lib.php';
 
+// ВРЕМЕННО: показывает причину последнего отказа ЮKassa при настройке.
+// Отдаём только сообщение об ошибке и ответ платёжного сервиса — персональных
+// данных в этих записях нет. Удалить сразу после настройки.
+if (isset($_GET['last_error'])) {
+    $logFile = __DIR__ . '/logs/' . date('Y-m') . '.log';
+    $found = [];
+    if (is_file($logFile)) {
+        $lines = array_slice(file($logFile, FILE_IGNORE_NEW_LINES) ?: [], -200);
+        foreach (array_reverse($lines) as $line) {
+            $entry = json_decode($line, true);
+            if (!is_array($entry)) {
+                continue;
+            }
+            if (in_array($entry['kind'] ?? '', ['error', 'yookassa_create_failed'], true)) {
+                unset($entry['phone']);
+                $found[] = $entry;
+            }
+            if (count($found) >= 4) {
+                break;
+            }
+        }
+    }
+    echo json_encode(['last_errors' => $found], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    exit;
+}
+
 echo json_encode([
     'php'            => PHP_VERSION,
     'curl'           => function_exists('curl_init'),
