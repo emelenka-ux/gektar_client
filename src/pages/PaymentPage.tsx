@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Check, CreditCard, FileText, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, CreditCard, FileText, Info, Loader2, ShieldCheck } from 'lucide-react';
 import { Footer } from '@/sections/Footer';
 import { ContactModal } from '@/components/ui-custom/ContactModal';
 import { Toaster } from '@/components/ui/sonner';
@@ -310,6 +310,30 @@ export function PaymentPage() {
                 </Link>
               </span>
             </label>
+
+            {/* Сбербанк Онлайн отдаёт сертификат НУЦ Минцифры, которого нет в Chrome
+                и Safari по умолчанию. Без него страница банка открывается пустой —
+                клиент видит серые заглушки и уходит, не понимая, что произошло.
+                Предупреждаем заранее: починить это на нашей стороне нельзя. */}
+            <div className="mt-6 flex items-start gap-3 bg-[#f4f1ea] rounded-2xl p-5">
+              <Info className="w-5 h-5 text-[#1c5238] flex-shrink-0 mt-0.5" />
+              <div className="text-[13px] leading-relaxed text-[#16201a]/60">
+                <span className="font-semibold text-[#16201a]">Дальше — Сбербанк Онлайн.</span>{' '}
+                В Chrome и Safari страница банка может открыться пустой: этим браузерам не хватает
+                сертификата Минцифры. Чтобы всё открылось, оформляйте в{' '}
+                <span className="font-medium text-[#16201a]">Яндекс.Браузере</span> или в приложении
+                Сбербанк Онлайн — либо{' '}
+                <a
+                  href="https://www.gosuslugi.ru/crt"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#1c5238] underline underline-offset-2"
+                >
+                  установите сертификат
+                </a>{' '}
+                с Госуслуг.
+              </div>
+            </div>
 
             {/* Кнопка оформления */}
             <button
